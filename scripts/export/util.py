@@ -27,51 +27,51 @@ def xml_convert(infile, outfile, has_uvs=False):
 
 
 def material_name( mat, clean = False, prefix='' ):
-    """
-    returns the material name.
+	"""
+	returns the material name.
 
-    materials from a library might be exported several times for multiple objects.
-    there is no need to have those textures + material scripts several times. thus
-    library materials are prefixed with the material filename. (e.g. test.blend + diffuse
-    should result in "test_diffuse". special chars are converted to underscore.
+	materials from a library might be exported several times for multiple objects.
+	there is no need to have those textures + material scripts several times. thus
+	library materials are prefixed with the material filename. (e.g. test.blend + diffuse
+	should result in "test_diffuse". special chars are converted to underscore.
 
-    clean: deprecated. do not use!
-    """
-    if type(mat) is str:
-        return prefix + clean_object_name(mat)
-    name = clean_object_name(mat.name)
-    if mat.library:
-        _, filename = split(mat.library.filepath)
-        prefix, _ = splitext(filename)
-        return prefix + "_" + name
-    else:
-        return prefix + name
+	clean: deprecated. do not use!
+	"""
+	if type(mat) is str:
+		return prefix + clean_object_name(mat)
+	name = clean_object_name(mat.name)
+	if mat.library:
+		_, filename = split(mat.library.filepath)
+		prefix, _ = splitext(filename)
+		return prefix + "_" + name
+	else:
+		return prefix + name
 
 invalid_chars = '\/:*?"<>|'
 
 def clean_object_name(value):
-    global invalid_chars
-    for invalid_char in invalid_chars:
-        value = value.replace(invalid_char, '_')
-    value = value.replace(' ', '_')
-    return value
+	global invalid_chars
+	for invalid_char in invalid_chars:
+		value = value.replace(invalid_char, '_')
+	value = value.replace(' ', '_')
+	return value
 
 def swap(vec):
-    #swap_axis = config.get('SWAP_AXIS')
-    swap_axis = 'xz-y'
-    if swap_axis == 'xyz': return vec
-    elif swap_axis == 'xzy':
-        if len(vec) == 3: return mathutils.Vector( [vec.x, vec.z, vec.y] )
-        elif len(vec) == 4: return mathutils.Quaternion( [ vec.w, vec.x, vec.z, vec.y] )
-    elif swap_axis == '-xzy':
-        if len(vec) == 3: return mathutils.Vector( [-vec.x, vec.z, vec.y] )
-        elif len(vec) == 4: return mathutils.Quaternion( [ vec.w, -vec.x, vec.z, vec.y] )
-    elif swap_axis == 'xz-y':
-        if len(vec) == 3: return mathutils.Vector( [vec.x, vec.z, -vec.y] )
-        elif len(vec) == 4: return mathutils.Quaternion( [ vec.w, vec.x, vec.z, -vec.y] )
-    else:
-        logging.warn( 'unknown swap axis mode %s', swap_axis )
-        assert 0
+	#swap_axis = config.get('SWAP_AXIS')
+	swap_axis = 'xz-y'
+	if swap_axis == 'xyz': return vec
+	elif swap_axis == 'xzy':
+		if len(vec) == 3: return mathutils.Vector( [vec.x, vec.z, vec.y] )
+		elif len(vec) == 4: return mathutils.Quaternion( [ vec.w, vec.x, vec.z, vec.y] )
+	elif swap_axis == '-xzy':
+		if len(vec) == 3: return mathutils.Vector( [-vec.x, vec.z, vec.y] )
+		elif len(vec) == 4: return mathutils.Quaternion( [ vec.w, -vec.x, vec.z, vec.y] )
+	elif swap_axis == 'xz-y':
+		if len(vec) == 3: return mathutils.Vector( [vec.x, vec.z, -vec.y] )
+		elif len(vec) == 4: return mathutils.Quaternion( [ vec.w, vec.x, vec.z, -vec.y] )
+	else:
+		logging.warn( 'unknown swap axis mode %s', swap_axis )
+		assert 0
 
 def timer_diff_str(start):
-    return "%0.2f" % (time.time()-start)
+	return "%0.2f" % (time.time()-start)
