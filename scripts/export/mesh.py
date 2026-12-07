@@ -157,7 +157,6 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
 
         # iterate over all faces (meshTessFace objects)
         for tri in mesh.loop_triangles:
-            print("tri", tri)
         #for tessface in mesh.tessfaces:
 
             #if dotextures:
