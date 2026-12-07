@@ -6,7 +6,7 @@ class ReportSingleton(object):
         self.reset()
 
     def show(self):
-        bpy.ops.wm.call_menu(name='MT_mini_report')
+        bpy.ops.wm.call_menu(name='CLONK_MT_mini_report')
 
     def reset(self):
         self.materials = []
@@ -70,6 +70,7 @@ class ReportSingleton(object):
         print('_' * 80)
         return txt
 
+Report = ReportSingleton()
 
 class CLONK_MT_mini_report(bpy.types.Menu):
     bl_label = "Mini-Report | (see console for full report)"
@@ -79,8 +80,3 @@ class CLONK_MT_mini_report(bpy.types.Menu):
         txt = Report.report()
         for line in txt.splitlines():
             layout.label(text=line)
-
-
-bpy.utils.register_class(CLONK_MT_mini_report)
-
-Report = ReportSingleton()

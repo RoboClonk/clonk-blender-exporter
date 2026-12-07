@@ -1,15 +1,16 @@
 import bpy
 import mathutils
-Report = bpy.data.texts["report.py"].as_module().Report
-RDocument = bpy.data.texts["xml_simple.py"].as_module().RDocument
-util = bpy.data.texts["util.py"].as_module()
-config = bpy.data.texts["config.py"].as_module().config
+from .report import *
+from . import util
+from .xml_simple import *
+from .config import config
+
 from os.path import join
 import re
 from pathlib import Path
 
 
-def dot_skeleton(obj, path, **kwargs):
+def dot_skeleton(obj, path, outpath, **kwargs):
     """
     create the .skeleton file for this object. This is only possible if the object
     has an armature attached.
@@ -29,11 +30,13 @@ def dot_skeleton(obj, path, **kwargs):
         name = kwargs.get('force_name') or obj.clonkExportSkeletonName
         name = util.clean_object_name(name)
         xmlfile = join(path, '%s.skeleton.xml' % name)
+        output = join(outpath, '%s.skeleton' % name)
         with open(xmlfile, 'wb') as fd:
             fd.write(bytes(skel.to_xml(), 'utf-8'))
 
         if kwargs.get('invoke_xml_converter', True):
-            util.xml_convert(xmlfile)
+            util.xml_convert(xmlfile, output)
+
         return name + '.skeleton'
 
     return None
@@ -61,7 +64,6 @@ class Bone(object):
         self.skeleton = skeleton
         self.name = pbone.name
         self.matrix = rbone.matrix_local.copy()  # armature space
-        # self.matrix_local = rbone.matrix.copy() # space?
 
         self.bone = pbone  # safe to hold pointer to pose bone, not edit bone!
         self.shouldOutput = True
@@ -87,13 +89,6 @@ class Bone(object):
         self.pose_location = pose.to_translation() - self.ogre_rest_matrix.to_translation()
         pose = self.inverse_ogre_rest_matrix @ pose
         self.pose_rotation = pose.to_quaternion()
-
-        # self.pose_location = pbone.location.copy()
-        # self.pose_scale = pbone.scale.copy()
-        # if pbone.rotation_mode == 'QUATERNION':
-        #    self.pose_rotation = pbone.rotation_quaternion.copy()
-        # else:
-        #    self.pose_rotation = pbone.rotation_euler.to_quaternion()
 
         if config.get('OGRE_INHERIT_SCALE'):
             # special case workaround for broken Ogre nonuniform scaling:
@@ -206,7 +201,7 @@ class Keyframe:
 
 # Bone_Track
 # Encapsulates all of the key information for an individual bone within a single animation,
-# and srores that information as XML.
+# and stores that information as XML.
 class Bone_Track:
     def __init__(self, bone):
         self.bone = bone
@@ -316,6 +311,8 @@ class Skeleton(object):
         mats = {}
         self.arm = arm = findArmature(ob)
         print(arm)
+
+        # TODO: Do i need to unhide the bone layers?
         #arm.hide = False
         #self._restore_layers = list(arm.layers)
         # arm.layers = [True]*20      # can not have anything hidden - REQUIRED?
@@ -358,7 +355,6 @@ class Skeleton(object):
         # boneNames = sorted( [bone.name for bone in arm.pose.bones] )
         bone_tracks = []
         for bone in self.bones:
-            # bone = self.get_bone(boneName)
             if bone.shouldOutput:
                 bone_tracks.append(Bone_Track(bone))
             bone.clear_pose_transform()  # clear out any leftover pose transforms in case this bone isn't keyframed
@@ -431,13 +427,13 @@ class Skeleton(object):
                 bh.appendChild(bp)
 
             # get the rest matrix
-            mat = bone.ogre_rest_matrix.copy()
+            matrix = bone.ogre_rest_matrix.copy()
 
             # the position tag (subtag of bone)
             pos = doc.createElement('position')
             b.appendChild(pos)
             # add the translation
-            x, y, z = mat.to_translation()
+            x, y, z = matrix.to_translation()
             if bone.parent:
                 y, z = z, -y
             pos.setAttribute('x', '%6f' % x)
@@ -448,7 +444,7 @@ class Skeleton(object):
             rot = doc.createElement('rotation')  # "rotation", not "rotate"
             b.appendChild(rot)
             # add the rotation
-            q = mat.to_quaternion()
+            q = matrix.to_quaternion()
             angle = q.angle
             x, y, z = q.axis
             if bone.parent:
@@ -480,21 +476,21 @@ class Skeleton(object):
         # Look for an "Actions.txt" in the directory of the current file
         animationList, animation_export_groups = self.getActionsTxt()
         
-        if animationList is not None:  # assume all is controled by a handmade Actions.txt
+        if animationList is not None:  # assume all is controlled by a handmade Actions.txt
+            print("Found Actions.txt")
             _fps = float(bpy.context.scene.render.fps)
 
             # Test if we have a second control armature
+            arm2 = None
             if "CONTROL_body" in bpy.data.objects:
                 arm2 = bpy.data.objects["CONTROL_body"]
-            else:
-                arm2 = arm
-                
-            try:
-                arm_previous_action = arm.animation_data.action
                 arm2_previous_action = arm2.animation_data.action
-            except AttributeError:
+
+            if arm.animation_data:
+                arm_previous_action = arm.animation_data.action
+            else:
                 arm_previous_action = None
-                arm2_previous_action = None
+
 
             # Export all animations
             for animation in animationList:
@@ -515,12 +511,16 @@ class Skeleton(object):
 
                 # start with the start frame
                 start = animation["Start"]
-                if start == -1:  # if no start value is given use 0
+                if action.use_frame_range: 
+                    start = action.frame_start
+                elif start == -1:  # if no start value is given use 1
                     start = int(max(action.frame_range[0], 1))
 
                 # find the end frame
                 end = animation["End"]
-                if end == -1:  # if no end value is given use the range
+                if action.use_frame_range:
+                    end = action.frame_end
+                elif end == -1:  # if no end value is given use the range
                     end = int(action.frame_range[1])
 
                 # add it to the report
@@ -547,25 +547,29 @@ class Skeleton(object):
                     # Include
                     if len(group["Include"]):
                         stripbones = []
-                        for bone in arm.pose.bones:
-                            for include in group["Include"]:
-                                if re.match(include.replace("*", ".*"), bone.name):
-                                    stripbones.append(bone.name)
-                                    # Exclude
+                        for bone in self.bones:
+                            if bone.shouldOutput:
+                                for include in group["Include"]:
+                                    if re.match(include.replace("*", ".*"), bone.bone.name):
+                                        stripbones.append(bone.bone.name)
+                    # Exclude
                     else:
-                        #print("exlcudes")
                         stripbones = []
-                        for bone in arm.pose.bones:
-                            doexclude = 0
-                            for exclude in group["Exclude"]:
-                                if re.match(exclude.replace("*", ".*"), bone.name):
-                                    doexclude = 1
-                            #print("bone", bone, doexclude)
-                            if doexclude == 0:
-                                stripbones.append(bone.name)
-                # When no group is there use all bones
+                        for bone in self.bones:
+                            if bone.shouldOutput:
+                                doexclude = 0
+                                for exclude in group["Exclude"]:
+                                    if re.match(exclude.replace("*", ".*"), bone.bone.name):
+                                        doexclude = 1
+                                if doexclude == 0:
+                                    stripbones.append(bone.bone.name)
+                # When no group is there use all bones if non-deform bones are allowed
                 else:
-                    stripbones = [bone.name for bone in arm.pose.bones]
+                    stripbones = []
+                    for bone in self.bones:
+                        if bone.shouldOutput:
+                            stripbones.append(bone.bone.name)
+
 
                 _keyframes = {}
                 for bonename in stripbones:
@@ -580,15 +584,17 @@ class Skeleton(object):
                 # Evaluate Reset animation if there is one
                 if "RESET" in bpy.data.actions:
                     arm.animation_data.action = bpy.data.actions["RESET"]
-                    arm2.animation_data.action = bpy.data.actions["RESET"]
+                    if arm2:
+                        arm2.animation_data.action = bpy.data.actions["RESET"]
                 # Set current animation
                 arm.animation_data.action = action
-                arm2.animation_data.action = action
+                if arm2:
+                    arm2.animation_data.action = action
                 # Process all frames
                 for frame in range(int(start), int(end) + 1, bpy.context.scene.frame_step):
                     # Set the frame
                     bpy.context.scene.frame_set(frame)
-                    bpy.context.scene.frame_set(frame)
+                    #bpy.context.scene.frame_set(frame)
                     # Update bones
                     for bone in self.roots: bone.update()
                     # Save bone transformations
@@ -634,17 +640,21 @@ class Skeleton(object):
                             scale.setAttribute('x', '%6f' % x)
                             scale.setAttribute('y', '%6f' % y)
                             scale.setAttribute('z', '%6f' % z)
+
+
                 # Evaluate Reset animation if there is one
                 if "RESET" in bpy.data.actions:
                     arm.animation_data.action = bpy.data.actions["RESET"]
-                    arm2.animation_data.action = bpy.data.actions["RESET"]
+                    if arm2:
+                        arm2.animation_data.action = bpy.data.actions["RESET"]
                     # Set the frame
                     bpy.context.scene.frame_set(frame)
-                    bpy.context.scene.frame_set(frame)
+                    #bpy.context.scene.frame_set(frame)
             
             if arm_previous_action is not None:
                 arm.animation_data.action = arm_previous_action
-                arm2.animation_data.action = arm2_previous_action
+                if arm2:
+                    arm2.animation_data.action = arm2_previous_action
 
         elif not arm.animation_data or (arm.animation_data and not arm.animation_data.nla_tracks):
                 # write a single animation from the blender timeline
@@ -714,8 +724,8 @@ class Skeleton(object):
                     animationList.append({
                         "Name": name, 
                         "ExportName": action.clonkActionExportName,
-                        "Start": action.clonkActionStart,
-                        "End": action.clonkActionEnd,
+                        "Start": action.frame_start,
+                        "End": action.frame_end,
                         "Group": ""
                     })
             return animationList, animation_export_groups

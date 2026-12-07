@@ -1,9 +1,10 @@
 import os, time, sys, logging
 import bpy
-Report = bpy.data.texts["report.py"].as_module().Report
-xml = bpy.data.texts["xml_simple.py"].as_module()
-util = bpy.data.texts["util.py"].as_module()
-config = bpy.data.texts["config.py"].as_module().config
+from . import report
+from .report import *
+from . import xml_simple as xml
+from . import util
+from .config import config
 
 
 def dot_mesh(ob, path, force_name=None, **kwargs):
@@ -17,10 +18,11 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
       * material_prefix - string. (optional)
       * overwrite - bool. (optional) default False
     """
+    print('_' * 80)
     obj_name = force_name or ob.clonkExportName
     obj_name = util.clean_object_name(obj_name)
     target_file = os.path.join(path, '%s.mesh.xml' % obj_name)
-    print("target_file", target_file)
+    print("Output path of xml", target_file)
 
     material_prefix = kwargs.get('material_prefix', '')
     overwrite = kwargs.get('overwrite', False)
@@ -47,13 +49,12 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
     if ob.modifiers:
         cleanup = True
         copy = ob.copy()
-        # bpy.context.scene.objects.link(copy)
         rem = []
         for mod in copy.modifiers:  # remove armature and array modifiers before collapse
             if mod.type in 'ARMATURE ARRAY'.split(): rem.append(mod)
         for mod in rem: copy.modifiers.remove(mod)
         # bake mesh
-        mesh = copy.to_mesh()#bpy.context.evaluated_depsgraph_get(), apply_modifiers=True)  # collapse
+        mesh = copy.to_mesh()
         mesh.calc_loop_triangles()
     else:
         copy = ob
@@ -152,9 +153,7 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
         _remap_verts_ = []
         numverts = 0
 
-        print("***********************************************")
-        print("***********************************************")
-        print("\n\nEXPORT\n\n", mesh, len(mesh.loop_triangles))
+        print("\nEXPORTING %s with %d triangles" % (mesh.name, len(mesh.loop_triangles)))
 
         # iterate over all faces (meshTessFace objects)
         for tri in mesh.loop_triangles:
@@ -173,7 +172,6 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
             # iterate over triangles of the face
             face = []
             # iterate over the vertices of the triangle
-            #for vidx, idx in enumerate(tri):
             for vidx, idx in enumerate(tri.vertices):
                 # get the vertex
                 vertex = mesh.vertices[idx]
@@ -194,8 +192,6 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
                     for uv_layer in mesh.uv_layers:
                         loop_index = tri.loops[vidx]
                         vert_uvs.append(uv_layer.data[loop_index].uv)
-                    #for layer in uvtris[tidx]:
-                    #    vert_uvs.append(layer[vidx])
 
                 ''' Check if we already exported that vertex with same normal, do not export in that case,
                     (flat shading in blender seems to work with face normals, so we copy each flat face'
@@ -266,7 +262,7 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
         doc.end_tag('sharedgeometry')
 
         if logging:
-            print('        Done at', util.timer_diff_str(start), "seconds")
+            print('        Done in', util.timer_diff_str(start), "seconds")
             print('      - Writing submeshes')
 
         doc.start_tag('submeshes', {})
@@ -344,7 +340,7 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
         doc.end_tag('submeshnames')
 
         if logging:
-            print('        Done at', util.timer_diff_str(start), "seconds")
+            print('        Done in', util.timer_diff_str(start), "seconds")
 
 
         arm = ob.find_armature()
@@ -382,7 +378,7 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
                         if groupIndex < len(copy.vertex_groups):
                             vg = copy.vertex_groups[groupIndex]
                             if vg.name in boneIndexFromName:  # allows other vertex groups, not just armature vertex groups
-                                bnidx = boneIndexFromName[vg.name]  # find_bone_index(copy,arm,vgroup.group)
+                                bnidx = boneIndexFromName[vg.name]
                                 doc.leaf_tag('vertexboneassignment', {
                                     'vertexindex': str(vidx),
                                     'boneindex': str(bnidx),
@@ -402,13 +398,9 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
             doc.end_tag('boneassignments')
 
         ## Clean up and save
-        # bpy.context.scene.meshes.unlink(mesh)
         if cleanup:
-            # bpy.context.scene.objects.unlink(copy)
             copy.user_clear()
             bpy.data.objects.remove(copy)
-            #mesh.user_clear()
-            #bpy.data.meshes.remove(mesh)
             del copy
             del mesh
         del _remap_verts_
@@ -417,7 +409,7 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
         f.close()
 
         if logging:
-            print('      - Created .mesh.xml at', util.timer_diff_str(start), "seconds")
+            print('      - Created .mesh.xml in', util.timer_diff_str(start), "seconds")
 
     # todo: Very ugly, find better way
     def replaceInplace(f, searchExp, replaceExp):
