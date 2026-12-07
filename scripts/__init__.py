@@ -27,7 +27,7 @@ clonkArmature = None
 clonkArmatureHelper = None
 
 bl_info = {
-	"name": "ClonkExport",
+	"name": "OpenClonk Exporter",
 	"description": "Export mesh and skeleton files for OpenClonk (which mainly uses the Ogre format)",
 	"author": "Richard Gerum",
 	"version": (1, 0, "rc3"),
