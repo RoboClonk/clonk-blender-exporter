@@ -5,29 +5,26 @@ import os, sys
 import bpy
 from pathlib import Path
 
-def xml_convert(infile, has_uvs=False):
-    # test if the converter exists in the path
-    try:
-        if subprocess.call("OgreXMLConverter") == 0:
-            cmd = ["OgreXMLConverter"]
-        else:
-            raise FileNotFoundError
-    except FileNotFoundError:
-        # maybe it is directly next to the .blend file
-        filename = Path(bpy.data.filepath).parent / "OgreXMLConverter.exe"
-        if not filename.exists():
-            # or in a subfolder?
-            filename = Path(bpy.data.filepath).parent / "scripts/xml_converter/OgreXMLConverter.exe"
-        cmd = [str(filename)]
-        # if we are on Linux, try to call it with wine
-        if sys.platform.startswith("linux"):
-            cmd.insert(0, "wine")
-    
-    cmd.append(infile)
-    try:
-        subprocess.call(cmd)
-    except FileNotFoundError as err:
-        print("FileNotFoundError", err)
+def xml_convert(infile, outfile, has_uvs=False):
+	script_file = os.path.realpath(__file__)
+	addon_directory = os.path.dirname(script_file)
+	filename = Path(addon_directory).parent.joinpath("xml_converter", "OgreXMLConverter.exe")
+	print(str(filename))
+	cmd = [str(filename)]
+
+	# if we are on Linux, try to call it with wine
+	if sys.platform.startswith("linux"):
+		cmd.insert(0, "wine")
+	
+	cmd.append(infile)
+	cmd.append(outfile)
+	try:
+		subprocess.call(cmd)
+	except FileNotFoundError as err:
+		print("FileNotFoundError", err)
+	except BaseException as err:
+		print("Error", err)
+
 
 def material_name( mat, clean = False, prefix='' ):
     """
