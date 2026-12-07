@@ -321,8 +321,6 @@ class NormalRender_OT_Button(bpy.types.Operator):
 		default_world = scene.world
 		scene.world = bpy.data.worlds["NormalColorWorld"]
 
-		default_display_device = scene.display_settings.display_device
-		scene.display_settings.display_device = "XYZ"
 		default_view_transform = scene.view_settings.view_transform
 		scene.view_settings.view_transform = "Raw"
 		default_renderengine = scene.render.engine
@@ -341,7 +339,6 @@ class NormalRender_OT_Button(bpy.types.Operator):
 		bpy.ops.render.render(write_still=True)
 
 		scene.world = default_world
-		scene.display_settings.display_device = default_display_device
 		scene.view_settings.view_transform = default_view_transform
 		scene.render.engine = default_renderengine
 		scene.view_layers[0].material_override = None
