@@ -423,7 +423,7 @@ def dot_mesh(ob, path, force_name=None, **kwargs):
     del (replaceInplace)
 
     # Start .mesh.xml to .mesh convertion tool
-    util.xml_convert(target_file, has_uvs=dotextures)
+    util.xml_convert(target_file, None, has_uvs=dotextures)
 
     # note that exporting the skeleton does not happen here anymore
     # it moved to the function dot_skeleton in its own module
