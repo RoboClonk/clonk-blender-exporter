@@ -17,7 +17,8 @@ def xml_convert(infile, outfile, has_uvs=False):
 		cmd.insert(0, "wine")
 	
 	cmd.append(infile)
-	cmd.append(outfile)
+	if outfile:
+		cmd.append(outfile)
 	try:
 		subprocess.call(cmd)
 	except FileNotFoundError as err:
