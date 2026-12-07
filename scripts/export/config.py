@@ -10,7 +10,7 @@ config = {
     'FORCE_CAMERA' : True,
     'FORCE_LAMPS' : True,
     'MESH_OVERWRITE' : True,
-    'ONLY_DEFORMABLE_BONES' : False,
+    'ONLY_DEFORMABLE_BONES' : True,
     'ONLY_KEYFRAMED_BONES' : False,
     'OGRE_INHERIT_SCALE' : False,
     'FORCE_IMAGE_FORMAT' : 'NONE',
