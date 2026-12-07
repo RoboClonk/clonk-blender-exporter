@@ -115,7 +115,7 @@ class Bone(object):
             # just output the scale directly
             self.pose_scale = pbone.scale.copy()
             # however, if Blender is inheriting the scale,
-            if self.parent and self.bone.bone.use_inherit_scale:
+            if self.parent and self.bone.bone.inherit_scale:
                 # apply parent's scale (only works for uniform scaling)
                 self.pose_scale[0] *= self.parent.pose_scale[0]
                 self.pose_scale[1] *= self.parent.pose_scale[1]
